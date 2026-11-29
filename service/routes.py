@@ -298,6 +298,23 @@ class CustomerResource(Resource):
         app.logger.info("Customer with id %s updated successfully", customer_id)
         return customer.serialize(), status.HTTP_200_OK
 
+    # ------------------------------------------------------------------
+    # DELETE A CUSTOMER
+    # ------------------------------------------------------------------
+    @api.doc("delete_customers")
+    @api.response(204, "Customer deleted")
+    def delete(self, customer_id):
+        """Delete a Customer
+
+        This endpoint will delete a Customer based on the id specified in the path
+        """
+        app.logger.info("Request to Delete a customer with id [%s]", customer_id)
+        customer = Customer.find(customer_id)
+        if customer:
+            customer.delete()
+            app.logger.info("Customer with id [%s] was deleted", customer_id)
+        return "", status.HTTP_204_NO_CONTENT
+
 
 ######################################################################
 #  U T I L I T Y   F U N C T I O N S
@@ -344,4 +361,3 @@ def customer_query_filters():
 
 
 from service import routes_update  # noqa: F401,E402 # pylint: disable=all
-from service import routes_delete  # noqa: F401,E402 # pylint: disable=all
