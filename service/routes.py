@@ -22,16 +22,31 @@ and Delete Customer
 """
 
 from flask import current_app as app, jsonify  # Import Flask application
+from flask_restx import Api
 from service.common import status
 
 
 ######################################################################
-# GET INDEX
+# GET INDEX (must stay above the Api, which also claims "/")
 ######################################################################
 @app.route("/")
 def index():
     """Root URL response"""
     return app.send_static_file("index.html")
+
+
+################################################################
+# Configure Swagger before initializing it
+################################################################
+api = Api(
+    app,
+    version="1.0.0",
+    title="Customers REST API Service",
+    description="This is the Customer service.",
+    default="customers",
+    default_label="Customer operations",
+    doc="/apidocs",
+)
 
 
 ######################################################################
