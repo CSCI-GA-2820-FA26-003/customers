@@ -21,8 +21,17 @@ This service implements a REST API that allows you to Create, Read, Update
 and Delete Customer
 """
 
-from flask import current_app as app, jsonify  # Import Flask application
-from flask_restx import Api
+from flask import current_app as app, jsonify, request  # Import Flask application
+from flask_restx import Api, fields, Resource, reqparse
+from service.models import (
+    Customer,
+    DataValidationError,
+    DuplicateEmailError,
+    EMAIL_PATTERN,
+    MEMBERSHIP_LEVELS,
+    POSTAL_CODE_PATTERN,
+    US_STATE_CODES,
+)
 from service.common import status
 
 
@@ -48,6 +57,71 @@ api = Api(
     doc="/apidocs",
 )
 
+#####################################################################
+# Swagger models : document what can be sent and what comes back
+#####################################################################
+create_model = api.model(
+    "Customer",
+    {
+        "first_name": fields.String(
+            required=True, description="The customer's first name"
+        ),
+        "last_name": fields.String(
+            required=True, description="The customer's last name"
+        ),
+        "email": fields.String(
+            required=True, description="The customer's unique email"
+        ),
+        "street": fields.String(required=True, description="Street address"),
+        "city": fields.String(required=True, description="City"),
+        "state": fields.String(required=True, description="Two-letter US state code"),
+        "postal_code": fields.String(
+            required=True, description="ZIP code (12345 or 12345-6789)"
+        ),
+    },
+)
+
+customer_model = api.inherit(
+    "CustomerModel",
+    create_model,
+    {
+        "id": fields.Integer(readOnly=True, description="Id assigned by the service"),
+        "membership_level": fields.String(
+            enum=list(MEMBERSHIP_LEVELS), description="bronze, silver or gold"
+        ),
+    },
+)
+
+
+###################################################################
+# Error handlers for our own exceptions (same JSON shape as before)
+###################################################################
+# DuplicateEmailError must come first: it is a subclass of DataValidationError
+@api.errorhandler(DuplicateEmailError)
+def duplicate_email_error(error):
+    """Handles an email that already belongs to another customer"""
+    message = str(error)
+    app.logger.warning(message)
+    return (
+        {"status": status.HTTP_409_CONFLICT, "error": "Conflict", "message": message},
+        status.HTTP_409_CONFLICT,
+    )
+
+
+@api.errorhandler(DataValidationError)
+def request_validation_error(error):
+    """Handles bad data"""
+    message = str(error)
+    app.logger.warning(message)
+    return (
+        {
+            "status": status.HTTP_400_BAD_REQUEST,
+            "error": "Bad Request",
+            "message": message,
+        },
+        status.HTTP_400_BAD_REQUEST,
+    )
+
 
 ######################################################################
 # GET HEALTH
@@ -62,8 +136,144 @@ def health():
 #  R E S T   A P I   E N D P O I N T S
 ######################################################################
 
+# Query string arguments. These only document the filters in Swagger;
+# the real validation stays in customer_query_filters() below.
+customer_args = reqparse.RequestParser()
+customer_args.add_argument(
+    "first_name",
+    type=str,
+    location="args",
+    required=False,
+    help="List Customers by first name",
+)
+customer_args.add_argument(
+    "last_name",
+    type=str,
+    location="args",
+    required=False,
+    help="List Customers by last name",
+)
+customer_args.add_argument(
+    "email", type=str, location="args", required=False, help="List Customers by email"
+)
+customer_args.add_argument(
+    "state", type=str, location="args", required=False, help="List Customers by state"
+)
+customer_args.add_argument(
+    "city",
+    type=str,
+    location="args",
+    required=False,
+    help="List Customers by city (needs state)",
+)
+customer_args.add_argument(
+    "postal_code",
+    type=str,
+    location="args",
+    required=False,
+    help="List Customers by postal code",
+)
+customer_args.add_argument(
+    "membership_level",
+    type=str,
+    location="args",
+    required=False,
+    help="List Customers by membership level",
+)
 
-from service import routes_create  # noqa: F401,E402 # pylint: disable=all
+
+######################################################################
+#  PATH: /customers
+######################################################################
+@api.route("/customers")
+class CustomerCollection(Resource):
+    """Handles all interactions with collections of Customers"""
+
+    # ------------------------------------------------------------------
+    # LIST ALL CUSTOMERS
+    # ------------------------------------------------------------------
+    @api.doc("list_customers")
+    @api.expect(customer_args)
+    @api.marshal_list_with(customer_model)
+    def get(self):
+        """List customers matching all supplied filters"""
+        app.logger.info("Request to list customers")
+        filters = customer_query_filters()
+        customers = Customer.find_by_filters(filters)
+        results = [customer.serialize() for customer in customers]
+        app.logger.info("Returning %d customers", len(results))
+        return results, status.HTTP_200_OK
+
+    # ------------------------------------------------------------------
+    # CREATE A NEW CUSTOMER
+    # ------------------------------------------------------------------
+    @api.doc("create_customers")
+    @api.response(400, "The posted data was not valid")
+    @api.response(409, "The email already belongs to another customer")
+    @api.expect(create_model)
+    @api.marshal_with(customer_model, code=201)
+    def post(self):
+        """Create a Customer"""
+        app.logger.info("Request to Create a Customer...")
+        customer = Customer()
+        customer.deserialize(api.payload)
+        # Every new customer starts at bronze; the level can only be changed
+        # by the upgrade/downgrade endpoints
+        customer.membership_level = "bronze"
+        customer.create()
+        app.logger.info("Customer with new id [%s] created.", customer.id)
+        location_url = f"{request.base_url}/{customer.id}"
+        return (
+            customer.serialize(),
+            status.HTTP_201_CREATED,
+            {"Location": location_url},
+        )
+
+
+######################################################################
+#  U T I L I T Y   F U N C T I O N S
+######################################################################
+def customer_query_filters():
+    """Extract and validate customer query parameters."""
+    filters = {}
+
+    for field in (
+        "membership_level",
+        "state",
+        "city",
+        "postal_code",
+        "last_name",
+        "first_name",
+        "email",
+    ):
+        if field in request.args:
+            value = request.args[field]
+            if not value.strip():
+                raise DataValidationError(f"Invalid query: {field} must not be blank")
+            filters[field] = value
+
+    if "city" in filters and "state" not in filters:
+        raise DataValidationError(
+            "Invalid query: state is required when filtering by city"
+        )
+
+    if "state" in filters:
+        filters["state"] = filters["state"].upper()
+
+    validators = {
+        "state": US_STATE_CODES.__contains__,
+        "membership_level": MEMBERSHIP_LEVELS.__contains__,
+        "postal_code": POSTAL_CODE_PATTERN.fullmatch,
+        "email": EMAIL_PATTERN.fullmatch,
+    }
+
+    for field, validate in validators.items():
+        if field in filters and not validate(filters[field]):
+            raise DataValidationError(f"Invalid query: invalid {field}")
+
+    return filters
+
+
 from service import routes_read  # noqa: F401,E402 # pylint: disable=all
 from service import routes_update  # noqa: F401,E402 # pylint: disable=all
 from service import routes_delete  # noqa: F401,E402 # pylint: disable=all
