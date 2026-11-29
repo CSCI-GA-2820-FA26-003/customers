@@ -21,8 +21,14 @@ This service implements a REST API that allows you to Create, Read, Update
 and Delete Customer
 """
 
-from flask import current_app as app, jsonify, request  # Import Flask application
+from flask import (
+    abort,
+    current_app as app,
+    jsonify,
+    request,
+)  # Import Flask application
 from flask_restx import Api, fields, Resource, reqparse
+from werkzeug.exceptions import HTTPException
 from service.models import (
     Customer,
     DataValidationError,
@@ -47,6 +53,9 @@ def index():
 ################################################################
 # Configure Swagger before initializing it
 ################################################################
+
+app.config["ERROR_404_HELP"] = False
+
 api = Api(
     app,
     version="1.0.0",
@@ -120,6 +129,17 @@ def request_validation_error(error):
             "message": message,
         },
         status.HTTP_400_BAD_REQUEST,
+    )
+
+
+@api.errorhandler(HTTPException)
+def http_error(error):
+    """Keeps the JSON error shape for abort(), 404, 405 and other HTTP errors"""
+    message = getattr(error, "data", {}).get("message", error.description)
+    app.logger.warning(message)
+    return (
+        {"status": error.code, "error": error.name, "message": message},
+        error.code,
     )
 
 
@@ -231,6 +251,55 @@ class CustomerCollection(Resource):
 
 
 ######################################################################
+#  PATH: /customers/{customer_id}
+######################################################################
+@api.route("/customers/<int:customer_id>")
+@api.param("customer_id", "The Customer identifier")
+class CustomerResource(Resource):
+    """Handles all interactions with a single Customer"""
+
+    # ------------------------------------------------------------------
+    # RETRIEVE A CUSTOMER
+    # ------------------------------------------------------------------
+    @api.doc("get_customers")
+    @api.response(404, "Customer not found")
+    @api.marshal_with(customer_model)
+    def get(self, customer_id):
+        """Retrieve a single Customer"""
+        app.logger.info("Request to read customer with id: %s", customer_id)
+        customer = Customer.find(customer_id)
+        if not customer:
+            abort(
+                status.HTTP_404_NOT_FOUND,
+                description=f"Customer with id {customer_id} was not found",
+            )
+        return customer.serialize(), status.HTTP_200_OK
+
+    # ------------------------------------------------------------------
+    # UPDATE AN EXISTING CUSTOMER
+    # ------------------------------------------------------------------
+    @api.doc("update_customers")
+    @api.response(404, "Customer not found")
+    @api.response(400, "The posted data was not valid")
+    @api.response(409, "The email already belongs to another customer")
+    @api.expect(create_model)
+    @api.marshal_with(customer_model)
+    def put(self, customer_id):
+        """Update a Customer"""
+        app.logger.info("Request to update customer with id: %s", customer_id)
+        customer = Customer.find(customer_id)
+        if not customer:
+            abort(
+                status.HTTP_404_NOT_FOUND,
+                description=f"Customer with id '{customer_id}' was not found.",
+            )
+        customer.deserialize(api.payload)
+        customer.update()
+        app.logger.info("Customer with id %s updated successfully", customer_id)
+        return customer.serialize(), status.HTTP_200_OK
+
+
+######################################################################
 #  U T I L I T Y   F U N C T I O N S
 ######################################################################
 def customer_query_filters():
@@ -274,6 +343,5 @@ def customer_query_filters():
     return filters
 
 
-from service import routes_read  # noqa: F401,E402 # pylint: disable=all
 from service import routes_update  # noqa: F401,E402 # pylint: disable=all
 from service import routes_delete  # noqa: F401,E402 # pylint: disable=all

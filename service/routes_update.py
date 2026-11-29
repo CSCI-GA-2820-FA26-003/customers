@@ -6,26 +6,6 @@ from service.models import Customer, MEMBERSHIP_LEVELS
 from service.common import status  # HTTP Status Codes
 
 
-# update customer
-@app.route("/customers/<int:customer_id>", methods=["PUT"])
-def update_customer(customer_id):
-    """Update a Customer"""
-    app.logger.info("Request to update customer with id: %s", customer_id)
-    customer = Customer.find(customer_id)
-    if not customer:
-        abort(
-            status.HTTP_404_NOT_FOUND,
-            f"Customer with id '{customer_id}' was not found.",
-        )
-
-    data = request.get_json()
-    customer.deserialize(data)
-    customer.update()
-
-    app.logger.info("Customer with id %s updated successfully", customer_id)
-    return jsonify(customer.serialize()), status.HTTP_200_OK
-
-
 # upgrade a customer's membership
 @app.route("/customers/<int:customer_id>/upgrade", methods=["PUT"])
 def upgrade_customer(customer_id):
