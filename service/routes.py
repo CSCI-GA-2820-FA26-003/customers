@@ -102,6 +102,18 @@ customer_model = api.inherit(
 )
 
 
+membership_model = api.model(
+    "MembershipChange",
+    {
+        "target_level": fields.String(
+            required=True,
+            enum=list(MEMBERSHIP_LEVELS),
+            description="The membership level to move to",
+        ),
+    },
+)
+
+
 ###################################################################
 # Error handlers for our own exceptions (same JSON shape as before)
 ###################################################################
@@ -317,6 +329,99 @@ class CustomerResource(Resource):
 
 
 ######################################################################
+#  PATH: /customers/{customer_id}/upgrade
+######################################################################
+@api.route("/customers/<int:customer_id>/upgrade")
+@api.param("customer_id", "The Customer identifier")
+class UpgradeResource(Resource):
+    """Upgrades a Customer's membership level"""
+
+    @api.doc("upgrade_customers")
+    @api.response(404, "Customer not found")
+    @api.response(400, "Invalid membership level")
+    @api.response(409, "Cannot downgrade membership via upgrade action")
+    @api.expect(membership_model)
+    @api.marshal_with(customer_model)
+    def put(self, customer_id):
+        """Upgrade a customer's membership level without allowing downgrades."""
+        app.logger.info("Request to upgrade customer with id: %s", customer_id)
+
+        customer = Customer.find(customer_id)
+        if customer is None:
+            abort(status.HTTP_404_NOT_FOUND)
+
+        data = request.get_json()
+        target_level = data.get("target_level") if isinstance(data, dict) else None
+        if (
+            not isinstance(target_level, str)
+            or target_level.lower() not in MEMBERSHIP_LEVELS
+        ):
+            abort(status.HTTP_400_BAD_REQUEST, description="Invalid membership level")
+
+        target_level = target_level.lower()
+        current_rank = MEMBERSHIP_LEVELS.index(customer.membership_level)
+        target_rank = MEMBERSHIP_LEVELS.index(target_level)
+        if target_rank < current_rank:
+            abort(
+                status.HTTP_409_CONFLICT,
+                description="Cannot downgrade membership via upgrade action",
+            )
+
+        customer.membership_level = target_level
+        customer.update()
+        app.logger.info("Customer with id %s upgraded successfully", customer_id)
+        return customer.serialize(), status.HTTP_200_OK
+
+
+######################################################################
+#  PATH: /customers/{customer_id}/downgrade
+######################################################################
+@api.route("/customers/<int:customer_id>/downgrade")
+@api.param("customer_id", "The Customer identifier")
+class DowngradeResource(Resource):
+    """Downgrades a Customer's membership level"""
+
+    @api.doc("downgrade_customers")
+    @api.response(404, "Customer not found")
+    @api.response(400, "Invalid membership level")
+    @api.response(409, "Cannot upgrade membership via downgrade action")
+    @api.expect(membership_model)
+    @api.marshal_with(customer_model)
+    def put(self, customer_id):
+        """Downgrade a Customer's membership level"""
+        app.logger.info("Request to downgrade customer with id: %s", customer_id)
+
+        customer = Customer.find(customer_id)
+        if not customer:
+            abort(
+                status.HTTP_404_NOT_FOUND,
+                description=f"Customer with id '{customer_id}' was not found.",
+            )
+
+        data = request.get_json(silent=True)
+        target_level = data.get("target_level") if isinstance(data, dict) else None
+        if (
+            not isinstance(target_level, str)
+            or target_level.lower() not in MEMBERSHIP_LEVELS
+        ):
+            abort(status.HTTP_400_BAD_REQUEST, description="Invalid membership level")
+
+        target_level = target_level.lower()
+        current_rank = MEMBERSHIP_LEVELS.index(customer.membership_level)
+        target_rank = MEMBERSHIP_LEVELS.index(target_level)
+        if target_rank > current_rank:
+            abort(
+                status.HTTP_409_CONFLICT,
+                description="Cannot upgrade membership via downgrade action",
+            )
+
+        customer.membership_level = target_level
+        customer.update()
+        app.logger.info("Customer with id %s downgraded successfully", customer_id)
+        return customer.serialize(), status.HTTP_200_OK
+
+
+######################################################################
 #  U T I L I T Y   F U N C T I O N S
 ######################################################################
 def customer_query_filters():
@@ -358,6 +463,3 @@ def customer_query_filters():
             raise DataValidationError(f"Invalid query: invalid {field}")
 
     return filters
-
-
-from service import routes_update  # noqa: F401,E402 # pylint: disable=all
