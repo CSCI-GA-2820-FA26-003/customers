@@ -1,0 +1,46 @@
+# test: oc apply -f .tekton/ --dry-run=client
+# delete: oc delete pipelines.tekton.dev cd-pipeline
+# create: oc apply -f .tekton/
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: cd-pipeline
+spec:
+  params:
+    - default: https://github.com/CSCI-GA-2820-FA26-003/customers.git
+      description: The url to the git repo
+      name: GIT_REPO
+      type: string
+    - default: master
+      description: The reference(branch or ref)
+      name: GIT_REF
+      type: string
+  tasks:
+    - name: git-clone
+      params:
+        - name: URL
+          value: $(params.GIT_REPO)
+        - name: REVISION
+          value: $(params.GIT_REF)
+        - name: DELETE_EXISTING
+          value: "true"
+        - name: SSL_VERIFY
+          value: "true"
+        - name: SUBMODULES
+          value: "true"
+        - name: DEPTH
+          value: "1"
+      taskRef:
+        params:
+          - name: kind
+            value: task
+          - name: name
+            value: git-clone
+          - name: namespace
+            value: openshift-pipelines
+        resolver: cluster
+      workspaces:
+        - name: output
+          workspace: pipeline-workspace
+  workspaces:
+    - name: pipeline-workspace
