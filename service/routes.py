@@ -155,6 +155,20 @@ def http_error(error):
     )
 
 
+@api.errorhandler
+def default_error_handler(error):
+    """Handles unexpected errors inside resources with the same JSON shape"""
+    app.logger.error(str(error))
+    return (
+        {
+            "status": status.HTTP_500_INTERNAL_SERVER_ERROR,
+            "error": "Internal Server Error",
+            "message": "The server encountered an internal error",
+        },
+        status.HTTP_500_INTERNAL_SERVER_ERROR,
+    )
+
+
 ######################################################################
 # GET HEALTH
 ######################################################################
