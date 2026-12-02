@@ -27,7 +27,7 @@ from flask import (
     jsonify,
     request,
 )  # Import Flask application
-from flask_restx import Api, fields, Resource, reqparse
+from flask_restx import fields, Resource, reqparse
 from werkzeug.exceptions import HTTPException
 from service.models import (
     Customer,
@@ -39,32 +39,7 @@ from service.models import (
     US_STATE_CODES,
 )
 from service.common import status
-
-
-######################################################################
-# GET INDEX (must stay above the Api, which also claims "/")
-######################################################################
-@app.route("/")
-def index():
-    """Root URL response"""
-    return app.send_static_file("index.html")
-
-
-################################################################
-# Configure Swagger before initializing it
-################################################################
-
-app.config["ERROR_404_HELP"] = False
-
-api = Api(
-    app,
-    version="1.0.0",
-    title="Customers REST API Service",
-    description="This is the Customer service.",
-    default="customers",
-    default_label="Customer operations",
-    doc="/apidocs",
-)
+from service import api  # pylint: disable=cyclic-import
 
 #####################################################################
 # Swagger models : document what can be sent and what comes back

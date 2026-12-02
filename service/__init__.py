@@ -21,8 +21,12 @@ and SQL database
 
 import sys
 from flask import Flask
+from flask_restx import Api
 from service import config
 from service.common import log_handlers
+
+# Will be initialized when the app is created
+api = None  # pylint: disable=invalid-name
 
 
 ############################################################
@@ -39,6 +43,26 @@ def create_app():
     from service.models import db
 
     db.init_app(app)
+
+    # The index page must be registered BEFORE the Api, which also claims "/"
+    @app.route("/")
+    def index():
+        """Root URL response"""
+        return app.send_static_file("index.html")
+
+    # Configure Swagger before initializing it
+    app.config["ERROR_404_HELP"] = False
+
+    global api  # pylint: disable=global-statement
+    api = Api(
+        app,
+        version="1.0.0",
+        title="Customers REST API Service",
+        description="This is the Customer service.",
+        default="customers",
+        default_label="Customer operations",
+        doc="/apidocs",
+    )
 
     with app.app_context():
         # Dependencies require we import the routes AFTER the Flask app is created
