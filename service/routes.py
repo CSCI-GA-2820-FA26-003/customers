@@ -63,7 +63,7 @@ api = Api(
     description="This is the Customer service.",
     default="customers",
     default_label="Customer operations",
-    doc="/apidocs",
+    doc="/apidocs/",
 )
 
 #####################################################################
@@ -110,6 +110,15 @@ membership_model = api.model(
             enum=list(MEMBERSHIP_LEVELS),
             description="The membership level to move to",
         ),
+    },
+)
+
+error_model = api.model(
+    "Error",
+    {
+        "status": fields.Integer(description="The HTTP status code"),
+        "error": fields.String(description="The HTTP status name"),
+        "message": fields.String(description="What went wrong"),
     },
 )
 
@@ -225,6 +234,7 @@ class CustomerCollection(Resource):
     # LIST ALL CUSTOMERS
     # ------------------------------------------------------------------
     @api.doc("list_customers")
+    @api.response(400, "A query parameter was blank or invalid", error_model)
     @api.expect(customer_args)
     @api.marshal_list_with(customer_model)
     def get(self):
@@ -240,8 +250,9 @@ class CustomerCollection(Resource):
     # CREATE A NEW CUSTOMER
     # ------------------------------------------------------------------
     @api.doc("create_customers")
-    @api.response(400, "The posted data was not valid")
-    @api.response(409, "The email already belongs to another customer")
+    @api.response(400, "The posted data was not valid", error_model)
+    @api.response(409, "The email already belongs to another customer", error_model)
+    @api.response(415, "Content-Type must be application/json", error_model)
     @api.expect(create_model)
     @api.marshal_with(customer_model, code=201)
     def post(self):
@@ -274,7 +285,7 @@ class CustomerResource(Resource):
     # RETRIEVE A CUSTOMER
     # ------------------------------------------------------------------
     @api.doc("get_customers")
-    @api.response(404, "Customer not found")
+    @api.response(404, "Customer not found", error_model)
     @api.marshal_with(customer_model)
     def get(self, customer_id):
         """Retrieve a single Customer"""
@@ -291,9 +302,10 @@ class CustomerResource(Resource):
     # UPDATE AN EXISTING CUSTOMER
     # ------------------------------------------------------------------
     @api.doc("update_customers")
-    @api.response(404, "Customer not found")
-    @api.response(400, "The posted data was not valid")
-    @api.response(409, "The email already belongs to another customer")
+    @api.response(404, "Customer not found", error_model)
+    @api.response(400, "The posted data was not valid", error_model)
+    @api.response(409, "The email already belongs to another customer", error_model)
+    @api.response(415, "Content-Type must be application/json", error_model)
     @api.expect(create_model)
     @api.marshal_with(customer_model)
     def put(self, customer_id):
@@ -337,9 +349,10 @@ class UpgradeResource(Resource):
     """Upgrades a Customer's membership level"""
 
     @api.doc("upgrade_customers")
-    @api.response(404, "Customer not found")
-    @api.response(400, "Invalid membership level")
-    @api.response(409, "Cannot downgrade membership via upgrade action")
+    @api.response(404, "Customer not found", error_model)
+    @api.response(400, "Malformed body or invalid membership level", error_model)
+    @api.response(409, "Cannot downgrade membership via upgrade action", error_model)
+    @api.response(415, "Content-Type must be application/json", error_model)
     @api.expect(membership_model)
     @api.marshal_with(customer_model)
     def put(self, customer_id):
@@ -382,9 +395,11 @@ class DowngradeResource(Resource):
     """Downgrades a Customer's membership level"""
 
     @api.doc("downgrade_customers")
-    @api.response(404, "Customer not found")
-    @api.response(400, "Invalid membership level")
-    @api.response(409, "Cannot upgrade membership via downgrade action")
+    @api.response(404, "Customer not found", error_model)
+    @api.response(
+        400, "Missing, non-JSON or invalid membership level body", error_model
+    )
+    @api.response(409, "Cannot upgrade membership via downgrade action", error_model)
     @api.expect(membership_model)
     @api.marshal_with(customer_model)
     def put(self, customer_id):
