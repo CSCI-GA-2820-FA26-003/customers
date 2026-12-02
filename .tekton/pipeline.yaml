@@ -26,9 +26,6 @@ spec:
     - name: BASE_URL  
       description: Public route of the deployed application for Behave tests
       type: string
-      # this default value only works for user yding1234 on RM2 cluster, 
-      # you will need to change it or pass your own value in as a parameter when you run app on your own cluster
-      default: 'https://customers-yding1234-dev.apps.rm2.thpm.p1.openshiftapps.com/'
   tasks:
     - name: git-clone
       params:
@@ -112,6 +109,8 @@ spec:
           value: $(params.IMAGE_NAME)
         - name: manifest-dir
           value: k8s
+        - name: APP_NAME
+          value: $(params.APP_NAME)
       runAfter:
         - build-image
       taskRef:

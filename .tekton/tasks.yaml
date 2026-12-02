@@ -163,6 +163,10 @@ spec:
     description: The directory in source that contains yaml manifests
     type: string
     default: "k8s"
+  - name: APP_NAME
+    description: The name of the deployment to wait for
+    type: string
+    default: "customers"
   steps:
     - name: deploy
       image: quay.io/openshift/origin-cli:latest
@@ -173,7 +177,7 @@ spec:
           #!/bin/bash
           set -e
 
-          echo Applying manifests in $(inputs.params.manifest-dir) directory
+          echo Applying manifests in $(params.manifest-dir) directory
 
           echo "**********************************************************************"
           echo "Installing YQ..."
@@ -182,18 +186,18 @@ spec:
           chmod a+x /usr/bin/yq
 
           echo "*********************  DEPLOYMENT  ***********************"
-          echo "Deploying $(inputs.params.image-name) ..."
+          echo "Deploying $(params.image-name) ..."
 
-          yq -e -i '.spec.template.spec.containers[0].image="$(inputs.params.image-name)"' $(inputs.params.manifest-dir)/deployment.yaml
-          cat $(inputs.params.manifest-dir)/deployment.yaml
+          yq -e -i '.spec.template.spec.containers[0].image="$(params.image-name)"' $(params.manifest-dir)/deployment.yaml
+          cat $(params.manifest-dir)/deployment.yaml
 
           echo "************************************************************"
           echo "OC APPLY..."
-          oc apply -f $(inputs.params.manifest-dir)/deployment.yaml
-          oc apply -f $(inputs.params.manifest-dir)/service.yaml
+          oc apply -f $(params.manifest-dir)/deployment.yaml
+          oc apply -f $(params.manifest-dir)/service.yaml
 
           echo "************************************************************"
-          sleep 3
+          oc rollout status deployment/$(params.APP_NAME) --timeout=120s
           echo "Pods:"
           oc get pods
           echo ""
