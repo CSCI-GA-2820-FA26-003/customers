@@ -62,6 +62,7 @@ def create_app():
         default="customers",
         default_label="Customer operations",
         doc="/apidocs",
+        prefix="/api",
     )
 
     with app.app_context():

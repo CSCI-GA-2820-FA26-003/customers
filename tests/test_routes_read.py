@@ -12,7 +12,7 @@ from .factories import CustomerFactory
 DATABASE_URI = os.getenv(
     "DATABASE_URI", "postgresql+psycopg://postgres:postgres@localhost:5432/testdb"
 )
-BASE_URL = "/customers"
+BASE_URL = "/api/customers"
 
 
 class TestCustomerRead(TestCase):
@@ -53,7 +53,7 @@ class TestCustomerRead(TestCase):
         customer = CustomerFactory()
         customer.create()
 
-        response = self.client.get(f"/customers/{customer.id}")
+        response = self.client.get(f"/api/customers/{customer.id}")
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertTrue(response.is_json)
@@ -62,7 +62,7 @@ class TestCustomerRead(TestCase):
 
     def test_read_customer_not_found(self):
         """It should return 404 for a missing customer"""
-        response = self.client.get("/customers/999999")
+        response = self.client.get("/api/customers/999999")
 
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
         self.assertTrue(response.is_json)
@@ -76,13 +76,13 @@ class TestCustomerRead(TestCase):
             customer_data[i].create()
             customer_data[i] = customer_data[i].serialize()
 
-        resp = self.client.get("/customers")
+        resp = self.client.get("/api/customers")
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
         self.assertCountEqual(resp.get_json(), customer_data)
 
     def test_list_customers_with_no_data_in_database(self):
         """It should return an empty list"""
-        resp = self.client.get("/customers")
+        resp = self.client.get("/api/customers")
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
         self.assertEqual(resp.get_json(), [])
 
@@ -110,7 +110,7 @@ class TestCustomerRead(TestCase):
             {"first_name": "last_name"},
         ):
             with self.subTest(filters=filters):
-                response = self.client.get("/customers", query_string=filters)
+                response = self.client.get("/api/customers", query_string=filters)
 
                 self.assertEqual(response.status_code, status.HTTP_200_OK)
                 self.assertEqual(response.get_json(), [matching.serialize()])
@@ -122,7 +122,7 @@ class TestCustomerRead(TestCase):
         CustomerFactory().create()
 
         response = self.client.get(
-            "/customers", query_string={"email": "emily.chen@example.com"}
+            "/api/customers", query_string={"email": "emily.chen@example.com"}
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -133,7 +133,7 @@ class TestCustomerRead(TestCase):
         CustomerFactory().create()
 
         response = self.client.get(
-            "/customers", query_string={"email": "nobody@example.com"}
+            "/api/customers", query_string={"email": "nobody@example.com"}
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -147,7 +147,7 @@ class TestCustomerRead(TestCase):
         CustomerFactory(city="Albany", state="NY", membership_level="bronze").create()
 
         response = self.client.get(
-            "/customers",
+            "/api/customers",
             query_string={
                 "city": "Albany",
                 "state": "NY",
@@ -160,7 +160,7 @@ class TestCustomerRead(TestCase):
 
     def test_query_customers_city_requires_state(self):
         """It should reject a city query without a state."""
-        response = self.client.get("/customers", query_string={"city": "Albany"})
+        response = self.client.get("/api/customers", query_string={"city": "Albany"})
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("state is required", response.get_json()["message"])
@@ -169,7 +169,7 @@ class TestCustomerRead(TestCase):
         """It should return an empty list when no customers match."""
         CustomerFactory(state="NY").create()
 
-        response = self.client.get("/customers", query_string={"state": "CA"})
+        response = self.client.get("/api/customers", query_string={"state": "CA"})
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.get_json(), [])
@@ -183,7 +183,7 @@ class TestCustomerRead(TestCase):
             ("email", "not-an-email"),
         ):
             with self.subTest(field=field):
-                response = self.client.get("/customers", query_string={field: value})
+                response = self.client.get("/api/customers", query_string={field: value})
 
                 self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
                 self.assertIn(f"invalid {field}", response.get_json()["message"])
@@ -202,7 +202,7 @@ class TestCustomerRead(TestCase):
             for value in ("", "   "):
                 with self.subTest(field=field, value=value):
                     response = self.client.get(
-                        "/customers", query_string={field: value}
+                        "/api/customers", query_string={field: value}
                     )
 
                     self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
