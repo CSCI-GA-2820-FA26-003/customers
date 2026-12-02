@@ -1,0 +1,81 @@
+# test: oc apply -f .tekton/ --dry-run=client
+# delete: oc delete pipelines.tekton.dev cd-pipeline
+# create: oc apply -f .tekton/
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: cd-pipeline
+spec:
+  params:
+    - name: GIT_REPO
+      description: The url to the git repo
+      type: string
+      default: https://github.com/CSCI-GA-2820-FA26-003/customers.git
+    - name: GIT_REF
+      description: The reference(branch or ref)
+      type: string
+      default: master
+    - name: APP_NAME
+      description: The name of the application
+      type: string
+    - name: IMAGE_NAME
+      description: The name of the image to be built
+      type: string
+  tasks:
+    - name: git-clone
+      params:
+        - name: URL
+          value: $(params.GIT_REPO)
+        - name: REVISION
+          value: $(params.GIT_REF)
+        - name: DELETE_EXISTING
+          value: "true"
+        - name: SSL_VERIFY
+          value: "true"
+        - name: SUBMODULES
+          value: "true"
+        - name: DEPTH
+          value: "1"
+      taskRef:
+        params:
+          - name: kind
+            value: task
+          - name: name
+            value: git-clone
+          - name: namespace
+            value: openshift-pipelines
+        resolver: cluster
+      workspaces:
+        - name: output
+          workspace: pipeline-workspace
+    - name: pylint
+      params:
+        - name: args
+          value:
+            - service
+            - tests
+            - --max-line-length=127
+      taskRef:
+        name: pylint
+        kind: Task
+      runAfter:
+        - git-clone
+      workspaces:
+        - name: source
+          workspace: pipeline-workspace
+    - name: pytest
+      params:
+        - name: secret-name
+          value: postgres-secret
+        - name: secret-key
+          value: database-uri
+      taskRef:
+        name: pytest-env
+        kind: Task
+      runAfter:
+        - git-clone
+      workspaces:
+        - name: source
+          workspace: pipeline-workspace
+  workspaces:
+    - name: pipeline-workspace
