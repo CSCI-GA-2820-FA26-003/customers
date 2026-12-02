@@ -90,3 +90,58 @@ class TestCustomerService(TestCase):
         resp = self.client.get("/health")
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
         self.assertEqual(resp.get_json(), {"status": "OK"})
+
+    ######################################################################
+    #  S W A G G E R   D O C U M E N T A T I O N
+    ######################################################################
+
+    def test_apidocs(self):
+        """It should serve the Swagger UI at /apidocs/"""
+        resp = self.client.get("/apidocs/")
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertIn("text/html", resp.content_type)
+        self.assertIn(b"swagger", resp.data.lower())
+
+    def test_apidocs_redirect(self):
+        """It should redirect /apidocs to /apidocs/"""
+        resp = self.client.get("/apidocs")
+        self.assertEqual(resp.status_code, 308)  # Permanent Redirect
+        self.assertTrue(resp.headers["Location"].endswith("/apidocs/"))
+
+    def test_swagger_models(self):
+        """It should document the request, response and error models"""
+        spec = self.client.get("/swagger.json").get_json()
+        definitions = spec["definitions"]
+        for name in ("Customer", "CustomerModel", "MembershipChange", "Error"):
+            self.assertIn(name, definitions)
+        self.assertEqual(
+            set(definitions["Error"]["properties"]), {"status", "error", "message"}
+        )
+        # CustomerModel extends Customer, so its own fields sit in allOf
+        response_model = definitions["CustomerModel"]["allOf"]
+        self.assertIn({"$ref": "#/definitions/Customer"}, response_model)
+        extra_fields = response_model[1]["properties"]
+        self.assertIn("id", extra_fields)
+        self.assertIn("membership_level", extra_fields)
+
+    def test_swagger_status_codes(self):
+        """It should document every customer operation and its status codes"""
+        paths = self.client.get("/swagger.json").get_json()["paths"]
+        expected = {
+            ("/customers", "get"): {"200", "400"},
+            ("/customers", "post"): {"201", "400", "409", "415"},
+            ("/customers/{customer_id}", "get"): {"200", "404"},
+            ("/customers/{customer_id}", "put"): {"200", "400", "404", "409", "415"},
+            ("/customers/{customer_id}", "delete"): {"204"},
+            ("/customers/{customer_id}/upgrade", "put"): {
+                "200",
+                "400",
+                "404",
+                "409",
+                "415",
+            },
+            ("/customers/{customer_id}/downgrade", "put"): {"200", "400", "404", "409"},
+        }
+        for (path, method), codes in expected.items():
+            with self.subTest(path=path, method=method):
+                self.assertEqual(set(paths[path][method]["responses"]), codes)

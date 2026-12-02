@@ -51,7 +51,7 @@ def create_app():
         return app.send_static_file("index.html")
 
     # Configure Swagger before initializing it
-    app.config["ERROR_404_HELP"] = False
+    app.config["RESTX_ERROR_404_HELP"] = False
 
     global api  # pylint: disable=global-statement
     api = Api(
@@ -61,7 +61,7 @@ def create_app():
         description="This is the Customer service.",
         default="customers",
         default_label="Customer operations",
-        doc="/apidocs",
+        doc="/apidocs/",
         prefix="/api",
     )
 

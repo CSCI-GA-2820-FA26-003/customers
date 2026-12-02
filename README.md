@@ -200,6 +200,10 @@ Examples use `http://localhost:8080`.
 
 `GET /` serves the Customer Admin Portal. Open `http://localhost:8080/` in your browser.
 
+### Browse the API documentation
+
+`GET /apidocs/` serves interactive Swagger documentation for every customer operation: its request and response models, query parameters and status codes. Open `http://localhost:8080/apidocs/` in your browser, or fetch the OpenAPI (Swagger 2.0) specification from `http://localhost:8080/swagger.json`.
+
 ### Check service health
 
 `GET /health` returns `200 OK` with a JSON status. To check the running service, run:
