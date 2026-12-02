@@ -77,5 +77,26 @@ spec:
       workspaces:
         - name: source
           workspace: pipeline-workspace
+    - name: build-image
+      taskRef:
+        params:
+          - name: kind
+            value: task
+          - name: name
+            value: buildah
+          - name: namespace
+            value: openshift-pipelines
+        resolver: cluster
+      runAfter:
+        - pylint
+        - pytest
+      workspaces:
+        - name: source
+          workspace: pipeline-workspace
+      params:
+        - name: IMAGE
+          value: $(params.IMAGE_NAME)
+        - name: TLS_VERIFY
+          value: "true"
   workspaces:
     - name: pipeline-workspace
