@@ -1,6 +1,6 @@
 # test: oc apply -f .tekton/ --dry-run=client
 # delete: oc delete pipelines.tekton.dev cd-pipeline
-# create: oc apply -f .tekton/
+# create: oc apply -f .tekton/pipeline.yaml
 apiVersion: tekton.dev/v1
 kind: Pipeline
 metadata:
@@ -18,6 +18,7 @@ spec:
     - name: APP_NAME
       description: The name of the application
       type: string
+      default: customers
     - name: IMAGE_NAME
       description: The name of the image to be built
       type: string
@@ -105,6 +106,20 @@ spec:
           value: $(params.IMAGE_NAME)
         - name: TLS_VERIFY
           value: "true"
+    - name: deploy-image
+      params:
+        - name: image-name
+          value: $(params.IMAGE_NAME)
+        - name: manifest-dir
+          value: k8s
+      runAfter:
+        - build-image
+      taskRef:
+        kind: Task
+        name: deploy-image
+      workspaces:
+        - name: source
+          workspace: pipeline-workspace
     - name: behave
       params:
         - name: base-url
