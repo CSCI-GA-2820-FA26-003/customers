@@ -42,5 +42,34 @@ spec:
       workspaces:
         - name: output
           workspace: pipeline-workspace
+    - name: pylint
+      params:
+        - name: args
+          value:
+            - service
+            - tests
+            - --max-line-length=127
+      taskRef:
+        name: pylint
+        kind: Task
+      runAfter:
+        - git-clone
+      workspaces:
+        - name: source
+          workspace: pipeline-workspace
+    - name: pytest
+      params:
+        - name: secret-name
+          value: postgres-secret
+        - name: secret-key
+          value: database-uri
+      taskRef:
+        name: pytest-env
+        kind: Task
+      runAfter:
+        - git-clone
+      workspaces:
+        - name: source
+          workspace: pipeline-workspace
   workspaces:
     - name: pipeline-workspace
