@@ -9,6 +9,8 @@
 
 The **Customer** service manages customer records for DevOps E-commerce project. The client uses its REST API to perform operations such as creating customers, querying customers by ID, updating customer details, and deleting customers.
 
+Open the [Customer Admin Portal demo on OpenShift](https://customers-devops-26fall-custom-dev.apps.rm3.7wse.p1.openshiftapps.com/).
+
 ## Get Started
 
 ### Prerequisites
@@ -99,6 +101,49 @@ With the service running, open `http://localhost:8080/` in your browser.
    under **Upgrade Membership** or **Downgrade Membership** and click the
    corresponding button. To remove the customer, check the prefilled ID under
    **Delete Customer** and click **Delete**.
+
+### Deploy to OpenShift
+
+Use an OpenShift test project. The pipeline runs tests against the project's
+PostgreSQL database and can delete customer data.
+
+1. Log in with `oc` and select your project. From the repository root, apply
+   the PostgreSQL manifests and create the Customer Service's Kubernetes Service.
+
+   ```bash
+   oc project YOUR_PROJECT
+   oc apply -f k8s/postgres/
+   oc apply -f k8s/service.yaml
+   ```
+
+   In **Workloads → Topology**, confirm that the `postgres` StatefulSet is
+   running. The application reads `DATABASE_URI` from the `database-uri` key
+   in `postgres-secret` and connects to the `customers` database through the
+   `postgres` Service.
+
+2. In **Networking → Routes**, create a Route named `customers`. Select the
+   `customers` Service and its `http` port (8080). Enable **Secure Route**,
+   select **Edge** termination, and set insecure traffic to **Redirect**.
+   Copy the HTTPS Route URL.
+
+3. Apply the Tekton resources.
+
+   ```bash
+   oc apply -f .tekton/tasks.yaml
+   oc apply -f .tekton/workspace.yaml
+   oc apply -f .tekton/pipeline.yaml
+   ```
+
+4. Start `cd-pipeline` from the OpenShift console. Select `pipeline-pvc` for
+   `pipeline-workspace`. Set `IMAGE_NAME` to
+   `image-registry.openshift-image-registry.svc:5000/YOUR_PROJECT/customers:latest`,
+   replacing `YOUR_PROJECT` with your project name. If the pipeline has a
+   `BASE_URL` parameter, set it to the HTTPS Route URL.
+
+5. After deployment, open the Route URL in a browser and confirm that the
+   Customer Admin Portal loads. Send a GET request to
+   `/customers?email=openshift-test%40example.com` through the same Route.
+   Expect HTTP 200 and a JSON array.
 
 ## Database Structure
 
