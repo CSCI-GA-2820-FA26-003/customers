@@ -339,7 +339,7 @@ class UpgradeResource(Resource):
 
     @api.doc("upgrade_customers")
     @api.response(404, "Customer not found", error_model)
-    @api.response(400, "Invalid membership level", error_model)
+    @api.response(400, "Malformed body or invalid membership level", error_model)
     @api.response(409, "Cannot downgrade membership via upgrade action", error_model)
     @api.response(415, "Content-Type must be application/json", error_model)
     @api.expect(membership_model)
@@ -350,17 +350,12 @@ class UpgradeResource(Resource):
 
         customer = Customer.find(customer_id)
         if customer is None:
-            abort(status.HTTP_404_NOT_FOUND)
+            abort(
+                status.HTTP_404_NOT_FOUND,
+                description=f"Customer with id '{customer_id}' was not found.",
+            )
 
-        data = request.get_json()
-        target_level = data.get("target_level") if isinstance(data, dict) else None
-        if (
-            not isinstance(target_level, str)
-            or target_level.lower() not in MEMBERSHIP_LEVELS
-        ):
-            abort(status.HTTP_400_BAD_REQUEST, description="Invalid membership level")
-
-        target_level = target_level.lower()
+        target_level = membership_target_level()
         current_rank = MEMBERSHIP_LEVELS.index(customer.membership_level)
         target_rank = MEMBERSHIP_LEVELS.index(target_level)
         if target_rank < current_rank:
@@ -385,10 +380,9 @@ class DowngradeResource(Resource):
 
     @api.doc("downgrade_customers")
     @api.response(404, "Customer not found", error_model)
-    @api.response(
-        400, "Missing, non-JSON or invalid membership level body", error_model
-    )
+    @api.response(400, "Malformed body or invalid membership level", error_model)
     @api.response(409, "Cannot upgrade membership via downgrade action", error_model)
+    @api.response(415, "Content-Type must be application/json", error_model)
     @api.expect(membership_model)
     @api.marshal_with(customer_model)
     def put(self, customer_id):
@@ -402,15 +396,7 @@ class DowngradeResource(Resource):
                 description=f"Customer with id '{customer_id}' was not found.",
             )
 
-        data = request.get_json(silent=True)
-        target_level = data.get("target_level") if isinstance(data, dict) else None
-        if (
-            not isinstance(target_level, str)
-            or target_level.lower() not in MEMBERSHIP_LEVELS
-        ):
-            abort(status.HTTP_400_BAD_REQUEST, description="Invalid membership level")
-
-        target_level = target_level.lower()
+        target_level = membership_target_level()
         current_rank = MEMBERSHIP_LEVELS.index(customer.membership_level)
         target_rank = MEMBERSHIP_LEVELS.index(target_level)
         if target_rank > current_rank:
@@ -428,6 +414,32 @@ class DowngradeResource(Resource):
 ######################################################################
 #  U T I L I T Y   F U N C T I O N S
 ######################################################################
+def membership_target_level():
+    """Return the lower-cased target_level from an upgrade/downgrade body.
+
+    Malformed JSON gives 400 and a missing or wrong Content-Type gives 415
+    (both raised by request.get_json()); anything else that is not a known
+    membership level gives 400.
+    """
+    data = request.get_json()
+    if not isinstance(data, dict):
+        abort(
+            status.HTTP_400_BAD_REQUEST,
+            description="Request body must be a JSON object",
+        )
+    target_level = data.get("target_level")
+    if (
+        not isinstance(target_level, str)
+        or target_level.lower() not in MEMBERSHIP_LEVELS
+    ):
+        abort(
+            status.HTTP_400_BAD_REQUEST,
+            description="Invalid membership level: target_level must be one of "
+            + ", ".join(MEMBERSHIP_LEVELS),
+        )
+    return target_level.lower()
+
+
 def customer_query_filters():
     """Extract and validate customer query parameters."""
     filters = {}
@@ -445,6 +457,10 @@ def customer_query_filters():
             value = request.args[field]
             if not value.strip():
                 raise DataValidationError(f"Invalid query: {field} must not be blank")
+            if "\x00" in value:
+                raise DataValidationError(
+                    f"Invalid query: {field} must not contain NUL characters"
+                )
             filters[field] = value
 
     if "city" in filters and "state" not in filters:

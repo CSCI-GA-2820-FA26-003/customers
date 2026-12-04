@@ -20,13 +20,28 @@ and SQL database
 """
 
 import sys
-from flask import Flask
+from flask import Flask, Request
 from flask_restx import Api
+from werkzeug.exceptions import BadRequest
 from service import config
 from service.common import log_handlers
 
 # Will be initialized when the app is created
 api = None  # pylint: disable=invalid-name
+
+
+class JSONRequest(Request):
+    """Request that explains malformed JSON even when debug mode is off
+
+    Flask replaces the parser's message with a generic one outside debug
+    mode, which leaves API clients guessing what was wrong with their body.
+    """
+
+    def on_json_loading_failed(self, e):
+        if e is None:
+            # Missing or wrong Content-Type: keep Flask's 415 response
+            return super().on_json_loading_failed(e)
+        raise BadRequest(f"Malformed JSON in request body: {e}") from e
 
 
 ############################################################
@@ -36,6 +51,7 @@ def create_app():
     """Initialize the core application."""
     # Create Flask application
     app = Flask(__name__)
+    app.request_class = JSONRequest
     app.config.from_object(config)
 
     # Initialize Plugins
