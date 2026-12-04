@@ -416,23 +416,23 @@ also returns `200 OK`.
 
 ### Error responses
 
-Registered error handlers return a JSON object with `status`, `error`, and `message` fields. For example, reading a missing customer produces:
+Every error returns a JSON object with `status`, `error`, and `message` fields; invalid input always gets a 4xx response, never a 500. For example, reading a missing customer produces:
 
 ```json
 {
   "status": 404,
   "error": "Not Found",
-  "message": "404 Not Found: Customer with id 999999 was not found"
+  "message": "Customer with id 999999 was not found"
 }
 ```
 
 | Code | Typical cause |
 |------|---------------|
-| `400 Bad Request` | Missing fields, malformed JSON, or a failed database write such as a null or blank first name, last name, email, or address field, a malformed email, an invalid state code, a malformed ZIP code, or an unknown membership level. |
-| `404 Not Found` | Reading or updating a missing customer, or requesting an unknown URL. |
+| `400 Bad Request` | Malformed JSON; a body that is not a JSON object; a missing, null, or blank field; a value longer than its column allows (63 characters for names and city, 255 for email and street); a NUL character in a field or query parameter; a malformed email; an invalid state code; a malformed ZIP code; an unknown membership level or `target_level`; or an invalid query parameter. |
+| `404 Not Found` | Reading, updating, upgrading, or downgrading a missing customer (including an id too large to exist), or requesting an unknown URL. |
 | `405 Method Not Allowed` | Using a method not registered for a path. |
 | `409 Conflict` | Creating a customer, or changing a customer's email, to an email that already belongs to another customer. |
-| `415 Unsupported Media Type` | Sending a create/update request without a supported JSON content type. |
+| `415 Unsupported Media Type` | Sending a create, update, upgrade, or downgrade request without the `application/json` content type. |
 | `500 Internal Server Error` | An unexpected server error. |
 
 ## Run the tests

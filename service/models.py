@@ -32,6 +32,9 @@ EMAIL_PATTERN = re.compile(r"[^@\s]+@[^@\s.]+(\.[^@\s.]+)+")
 
 MEMBERSHIP_LEVELS = ("bronze", "silver", "gold")
 
+# Customer ids are PostgreSQL INTEGER columns: larger ids can never exist
+MAX_CUSTOMER_ID = 2**31 - 1
+
 
 class DataValidationError(Exception):
     """Used for an data validation errors when deserializing"""
@@ -161,6 +164,10 @@ class Customer(db.Model):  # pylint: disable=too-many-instance-attributes
         Args:
             data (dict): A dictionary containing the resource data
         """
+        if not isinstance(data, dict):
+            raise DataValidationError(
+                "Invalid Customer: request body must be a JSON object"
+            )
         try:
             first_name = data["first_name"]
             last_name = data["last_name"]
@@ -179,11 +186,6 @@ class Customer(db.Model):  # pylint: disable=too-many-instance-attributes
             raise DataValidationError(
                 "Invalid Customer: missing " + error.args[0]
             ) from error
-        except TypeError as error:
-            raise DataValidationError(
-                "Invalid Customer: body of request contained bad or no data "
-                + str(error)
-            ) from error
 
         # Validate everything before assigning so a failed update leaves the record untouched
         for field, value in (
@@ -196,10 +198,7 @@ class Customer(db.Model):  # pylint: disable=too-many-instance-attributes
             ("postal_code", postal_code),
             ("membership_level", membership_level),
         ):
-            if not isinstance(value, str) or not value.strip():
-                raise DataValidationError(
-                    f"Invalid Customer: {field} must be a non-blank string"
-                )
+            check_text_field(field, value)
         if not EMAIL_PATTERN.fullmatch(email):
             raise DataValidationError(f"Invalid Customer: invalid email {email}")
         state = state.upper()
@@ -238,6 +237,8 @@ class Customer(db.Model):  # pylint: disable=too-many-instance-attributes
     def find(cls, by_id):
         """Finds a Customer by it's ID"""
         logger.info("Processing lookup for id %s ...", by_id)
+        if not 0 < by_id <= MAX_CUSTOMER_ID:
+            return None  # ids outside the column's range can never match
         return cls.query.session.get(cls, by_id)
 
     @classmethod
@@ -268,3 +269,28 @@ class Customer(db.Model):  # pylint: disable=too-many-instance-attributes
         """Return customers matching all supplied filters."""
         logger.info("Processing customer query with filters: %s", filters)
         return cls.query.filter_by(**filters).all()
+
+
+# Maximum lengths of the free-text fields, taken from their column definitions.
+# state, postal_code and membership_level are checked by format instead.
+FREE_TEXT_LIMITS = {
+    field: Customer.__table__.columns[field].type.length
+    for field in ("first_name", "last_name", "email", "street", "city")
+}
+
+
+def check_text_field(field, value):
+    """Raise DataValidationError unless value can be stored in field"""
+    if not isinstance(value, str) or not value.strip():
+        raise DataValidationError(
+            f"Invalid Customer: {field} must be a non-blank string"
+        )
+    if "\x00" in value:
+        raise DataValidationError(
+            f"Invalid Customer: {field} must not contain NUL characters"
+        )
+    max_length = FREE_TEXT_LIMITS.get(field)
+    if max_length and len(value) > max_length:
+        raise DataValidationError(
+            f"Invalid Customer: {field} must be at most {max_length} characters"
+        )
