@@ -22,6 +22,10 @@ spec:
     - name: IMAGE_NAME
       description: The name of the image to be built
       type: string
+      default: 'image-registry.openshift-image-registry.svc:5000/$(context.pipelineRun.namespace)/$(params.APP_NAME):latest'
+    - name: BASE_URL  
+      description: Public route of the deployed application for Behave tests
+      type: string
   tasks:
     - name: git-clone
       params:
@@ -105,11 +109,29 @@ spec:
           value: $(params.IMAGE_NAME)
         - name: manifest-dir
           value: k8s
+        - name: APP_NAME
+          value: $(params.APP_NAME)
       runAfter:
         - build-image
       taskRef:
         kind: Task
         name: deploy-image
+      workspaces:
+        - name: source
+          workspace: pipeline-workspace
+    - name: behave
+      params:
+        - name: base-url
+          value: $(params.BASE_URL)
+        - name: wait-seconds
+          value: "60"
+        - name: driver
+          value: "chrome"
+      runAfter:
+        - deploy-image
+      taskRef:
+        kind: Task
+        name: behave
       workspaces:
         - name: source
           workspace: pipeline-workspace
