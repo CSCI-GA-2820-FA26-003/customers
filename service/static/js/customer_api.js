@@ -51,7 +51,7 @@ $(function () {
 
         $.ajax({
             type: "POST",
-            url: "/customers",
+            url: "/api/customers",
             contentType: "application/json",
             data: JSON.stringify(data)
         })
@@ -88,7 +88,7 @@ $(function () {
 
         $.ajax({
             type: "PUT",
-            url: `/customers/${customer_id}`,
+            url: `/api/customers/${customer_id}`,
             contentType: "application/json",
             data: JSON.stringify(data)
         })
@@ -146,7 +146,7 @@ $(function () {
 
         $.ajax({
             type: "GET",
-            url: "/customers",
+            url: "/api/customers",
             data: filters
         })
         .done(function(response){
@@ -242,7 +242,7 @@ $(function () {
 
         $.ajax({
             type: "PUT",
-            url: `/customers/${id}/${action}`,
+            url: `/api/customers/${id}/${action}`,
             contentType: "application/json",
             data: JSON.stringify({ target_level: target_level })
         })
@@ -312,7 +312,7 @@ $(function () {
 
         $.ajax({
             type: "GET",
-            url: `/customers/${id}`,
+            url: `/api/customers/${id}`,
             dataType: "json"
         })
             .done(function (response) {
@@ -343,7 +343,7 @@ $(function () {
 
         $.ajax({
             type: "DELETE",
-            url: `/customers/${id}`
+            url: `/api/customers/${id}`
         })
             .done(function () {
                 $("#customer_result").prop("hidden", true);

@@ -39,11 +39,11 @@ def after_all(context):
 
 def delete_all_customers(context):
     """Deletes every customer in the database behind BASE_URL"""
-    resp = requests.get(f"{context.base_url}/customers", timeout=context.wait_seconds)
+    resp = requests.get(f"{context.base_url}/api/customers", timeout=context.wait_seconds)
     assert resp.status_code == 200, "Could not list customers"
     for customer in resp.json():
         resp = requests.delete(
-            f"{context.base_url}/customers/{customer['id']}",
+            f"{context.base_url}/api/customers/{customer['id']}",
             timeout=context.wait_seconds,
         )
         assert resp.status_code == 204, f"Could not delete customer {customer['id']}"

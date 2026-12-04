@@ -46,7 +46,7 @@ def run_customer_service(context: Any):
 @given("the following customers")
 def load_customers(context: Any):
     """Create the customers listed in the table."""
-    rest_endpoint = f"{context.base_url}/customers"
+    rest_endpoint = f"{context.base_url}/api/customers"
     # save ids for read/update/delete tests
     # use email to retrieve the id of a customer in a later step
     context.customer_ids = {}
@@ -203,7 +203,7 @@ def enter_customer_id_by_email(context: Any, email: str):
     """Look up a fixture customer by email and enter its ID."""
     customer_id = context.customer_ids[email]
     response = requests.get(
-        f"{context.base_url}/customers/{customer_id}",
+        f"{context.base_url}/api/customers/{customer_id}",
         timeout=context.wait_seconds,
     )
     assert response.status_code == 200, response.text
@@ -248,7 +248,7 @@ def prepare_nonexistent_customer_id(context):
         "postal_code": "00000",
     }
     response = requests.post(
-        f"{context.base_url}/customers",
+        f"{context.base_url}/api/customers",
         json=customer,
         timeout=context.wait_seconds,
     )
@@ -256,7 +256,7 @@ def prepare_nonexistent_customer_id(context):
     context.customer_id = response.json()["id"]
     context.expected_customer = {**customer, "membership_level": "bronze"}
     response = requests.delete(
-        f"{context.base_url}/customers/{context.customer_id}",
+        f"{context.base_url}/api/customers/{context.customer_id}",
         timeout=10,
     )
     assert response.status_code == 204, response.text
@@ -300,7 +300,7 @@ def delete_customer_by_email(context: Any, email: str):
     """Delete a fixture customer through the API, behind the UI's back"""
     customer_id = context.customer_ids[email]
     response = requests.delete(
-        f"{context.base_url}/customers/{customer_id}",
+        f"{context.base_url}/api/customers/{customer_id}",
         timeout=context.wait_seconds,
     )
     assert response.status_code == 204, response.text
@@ -312,7 +312,7 @@ def change_membership_by_email(context: Any, email: str, action: str, level: str
     endpoint = {"upgraded": "upgrade", "downgraded": "downgrade"}[action]
     customer_id = context.customer_ids[email]
     response = requests.put(
-        f"{context.base_url}/customers/{customer_id}/{endpoint}",
+        f"{context.base_url}/api/customers/{customer_id}/{endpoint}",
         json={"target_level": level},
         timeout=context.wait_seconds,
     )

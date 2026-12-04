@@ -12,7 +12,7 @@ from .factories import CustomerFactory
 DATABASE_URI = os.getenv(
     "DATABASE_URI", "postgresql+psycopg://postgres:postgres@localhost:5432/testdb"
 )
-BASE_URL = "/customers"
+BASE_URL = "/api/customers"
 
 
 class TestCustomerUpdate(TestCase):
@@ -63,7 +63,7 @@ class TestCustomerUpdate(TestCase):
         updated_data["last_name"] = new_last_name
         updated_data["street"] = new_street
 
-        resp = self.client.put(f"/customers/{customer_id}", json=updated_data)
+        resp = self.client.put(f"/api/customers/{customer_id}", json=updated_data)
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
         self.assertEqual(updated_data, resp.get_json())
 
@@ -72,7 +72,7 @@ class TestCustomerUpdate(TestCase):
         non_existent_id = 9999
         updated_data = CustomerFactory().serialize()
 
-        resp = self.client.put(f"/customers/{non_existent_id}", json=updated_data)
+        resp = self.client.put(f"/api/customers/{non_existent_id}", json=updated_data)
         self.assertEqual(resp.status_code, status.HTTP_404_NOT_FOUND)
         self.assertIn("error", resp.json)
 
@@ -83,7 +83,7 @@ class TestCustomerUpdate(TestCase):
 
         customer_id = customer.id
 
-        resp = self.client.put(f"/customers/{customer_id}", json={})
+        resp = self.client.put(f"/api/customers/{customer_id}", json={})
         self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("error", resp.json)
 
@@ -103,7 +103,7 @@ class TestCustomerUpdate(TestCase):
             "email": None,
         }
 
-        resp = self.client.put(f"/customers/{customer_id}", json=invalid_data)
+        resp = self.client.put(f"/api/customers/{customer_id}", json=invalid_data)
         self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("error", resp.json)
 
@@ -114,7 +114,7 @@ class TestCustomerUpdate(TestCase):
         updated_data = customer.serialize()
         updated_data["email"] = "new.email@example.com"
 
-        resp = self.client.put(f"/customers/{customer.id}", json=updated_data)
+        resp = self.client.put(f"/api/customers/{customer.id}", json=updated_data)
 
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
         self.assertEqual(resp.get_json()["email"], "new.email@example.com")
@@ -127,7 +127,7 @@ class TestCustomerUpdate(TestCase):
         updated_data = customer.serialize()
         del updated_data["email"]
 
-        resp = self.client.put(f"/customers/{customer.id}", json=updated_data)
+        resp = self.client.put(f"/api/customers/{customer.id}", json=updated_data)
 
         self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("missing email", resp.get_json()["message"])
@@ -140,7 +140,7 @@ class TestCustomerUpdate(TestCase):
         updated_data = customer.serialize()
         updated_data["email"] = "not-an-email"
 
-        resp = self.client.put(f"/customers/{customer.id}", json=updated_data)
+        resp = self.client.put(f"/api/customers/{customer.id}", json=updated_data)
 
         self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("invalid email", resp.get_json()["message"])
@@ -156,7 +156,7 @@ class TestCustomerUpdate(TestCase):
         updated_data = customer.serialize()
         updated_data["email"] = other.email
 
-        resp = self.client.put(f"/customers/{customer.id}", json=updated_data)
+        resp = self.client.put(f"/api/customers/{customer.id}", json=updated_data)
 
         self.assertEqual(resp.status_code, status.HTTP_409_CONFLICT)
         self.assertIn(other.email, resp.get_json()["message"])
@@ -170,7 +170,7 @@ class TestCustomerUpdate(TestCase):
         customer.create()
 
         response = self.client.put(
-            f"/customers/{customer.id}/upgrade", json={"target_level": "gold"}
+            f"/api/customers/{customer.id}/upgrade", json={"target_level": "gold"}
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -183,7 +183,7 @@ class TestCustomerUpdate(TestCase):
         customer.create()
 
         response = self.client.put(
-            f"/customers/{customer.id}/upgrade", json={"target_level": "Premium"}
+            f"/api/customers/{customer.id}/upgrade", json={"target_level": "Premium"}
         )
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
@@ -196,7 +196,7 @@ class TestCustomerUpdate(TestCase):
         customer.create()
 
         response = self.client.put(
-            f"/customers/{customer.id}/upgrade", json={"target_level": "silver"}
+            f"/api/customers/{customer.id}/upgrade", json={"target_level": "silver"}
         )
 
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
@@ -213,7 +213,7 @@ class TestCustomerUpdate(TestCase):
         customer.delete()
 
         response = self.client.put(
-            f"/customers/{customer_id}/upgrade", json={"target_level": "silver"}
+            f"/api/customers/{customer_id}/upgrade", json={"target_level": "silver"}
         )
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
@@ -226,7 +226,7 @@ class TestCustomerUpdate(TestCase):
         customer.create()
 
         response = self.client.put(
-            f"/customers/{customer.id}/downgrade", json={"target_level": "bronze"}
+            f"/api/customers/{customer.id}/downgrade", json={"target_level": "bronze"}
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -240,7 +240,7 @@ class TestCustomerUpdate(TestCase):
         customer.create()
 
         response = self.client.put(
-            f"/customers/{customer.id}/downgrade", json={"target_level": "gold"}
+            f"/api/customers/{customer.id}/downgrade", json={"target_level": "gold"}
         )
 
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
@@ -256,7 +256,7 @@ class TestCustomerUpdate(TestCase):
         customer.create()
 
         response = self.client.put(
-            f"/customers/{customer.id}/downgrade", json={"target_level": "Premium"}
+            f"/api/customers/{customer.id}/downgrade", json={"target_level": "Premium"}
         )
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
@@ -265,6 +265,6 @@ class TestCustomerUpdate(TestCase):
     def test_downgrade_customer_not_found(self):
         """It should return 404 when the customer does not exist"""
         response = self.client.put(
-            "/customers/0/downgrade", json={"target_level": "bronze"}
+            "/api/customers/0/downgrade", json={"target_level": "bronze"}
         )
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
