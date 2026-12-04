@@ -110,7 +110,7 @@ class TestCustomerService(TestCase):
 
     def test_swagger_models(self):
         """It should document the request, response and error models"""
-        spec = self.client.get("/swagger.json").get_json()
+        spec = self.client.get("/api/swagger.json").get_json()
         definitions = spec["definitions"]
         for name in ("Customer", "CustomerModel", "MembershipChange", "Error"):
             self.assertIn(name, definitions)
@@ -125,8 +125,8 @@ class TestCustomerService(TestCase):
         self.assertIn("membership_level", extra_fields)
 
     def test_swagger_status_codes(self):
-        """It should document every customer operation and its status codes"""
-        paths = self.client.get("/swagger.json").get_json()["paths"]
+        """It should document every operation, its status codes and error model"""
+        paths = self.client.get("/api/swagger.json").get_json()["paths"]
         expected = {
             ("/customers", "get"): {"200", "400"},
             ("/customers", "post"): {"201", "400", "409", "415"},
@@ -142,6 +142,12 @@ class TestCustomerService(TestCase):
             },
             ("/customers/{customer_id}/downgrade", "put"): {"200", "400", "404", "409"},
         }
+        error_schema = {"$ref": "#/definitions/Error"}
         for (path, method), codes in expected.items():
             with self.subTest(path=path, method=method):
-                self.assertEqual(set(paths[path][method]["responses"]), codes)
+                responses = paths[path][method]["responses"]
+                self.assertEqual(set(responses), codes)
+                for code, response in responses.items():
+                    if int(code) >= 400:
+                        with self.subTest(code=code):
+                            self.assertEqual(response.get("schema"), error_schema)

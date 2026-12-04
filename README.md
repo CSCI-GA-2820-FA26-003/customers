@@ -142,7 +142,7 @@ PostgreSQL database and can delete customer data.
 
 5. After deployment, open the Route URL in a browser and confirm that the
    Customer Admin Portal loads. Send a GET request to
-   `/customers?email=openshift-test%40example.com` through the same Route.
+   `/api/customers?email=openshift-test%40example.com` through the same Route.
    Expect HTTP 200 and a JSON array.
 
 ## Database Structure
@@ -190,11 +190,11 @@ Example customer representation:
 
 Things to know:
 
-* **Existing data is kept.** Each customer that existed before the upgrade gets a unique placeholder email `customer-<id>@example.invalid` (`.invalid` is a reserved domain, so it can never be a real address), and a warning with the number of customers is logged. Replace placeholders with real addresses through `PUT /customers/{customer_id}`; they can be found with `GET /customers` or by searching the database for `@example.invalid`.
+* **Existing data is kept.** Each customer that existed before the upgrade gets a unique placeholder email `customer-<id>@example.invalid` (`.invalid` is a reserved domain, so it can never be a real address), and a warning with the number of customers is logged. Replace placeholders with real addresses through `PUT /api/customers/{customer_id}`; they can be found with `GET /api/customers` or by searching the database for `@example.invalid`.
 
 ## APIs
 
-Examples use `http://localhost:8080`.
+Examples use `http://localhost:8080`. All customer endpoints are under the `/api` prefix (for example `/api/customers`). The Customer Admin Portal (`/`), the health check (`/health`) and the Swagger UI (`/apidocs/`) are not.
 
 ### Open the Customer Admin Portal
 
@@ -202,7 +202,7 @@ Examples use `http://localhost:8080`.
 
 ### Browse the API documentation
 
-`GET /apidocs/` serves interactive Swagger documentation for every customer operation: its request and response models, query parameters and status codes. Open `http://localhost:8080/apidocs/` in your browser, or fetch the OpenAPI (Swagger 2.0) specification from `http://localhost:8080/swagger.json`.
+`GET /apidocs/` serves interactive Swagger documentation for every customer operation: its request and response models, query parameters and status codes. Open `http://localhost:8080/apidocs/` in your browser, or fetch the OpenAPI (Swagger 2.0) specification from `http://localhost:8080/api/swagger.json`.
 
 ### Check service health
 
@@ -220,10 +220,10 @@ The response body is:
 
 ### Create a Customer
 
-`POST /customers`
+`POST /api/customers`
 
 ```bash
-curl -i -X POST http://localhost:8080/customers \
+curl -i -X POST http://localhost:8080/api/customers \
   -H "Content-Type: application/json" \
   -d '{
     "first_name": "DevOps",
@@ -243,7 +243,7 @@ Example response for a newly assigned ID of `1`:
 ```http
 HTTP/1.1 201 CREATED
 Content-Type: application/json
-Location: http://localhost:8080/customers/1
+Location: http://localhost:8080/api/customers/1
 
 {
   "id": 1,
@@ -267,20 +267,20 @@ Location: http://localhost:8080/customers/1
 
 ### Read a Customer
 
-`GET /customers/{customer_id}`
+`GET /api/customers/{customer_id}`
 
 ```bash
-curl -i http://localhost:8080/customers/1
+curl -i http://localhost:8080/api/customers/1
 ```
 
 Returns the customer representation shown above with `200 OK`. If no customer exists for the requested ID, the response is `404 Not Found`.
 
 ### Update a Customer
 
-`PUT /customers/{customer_id}`
+`PUT /api/customers/{customer_id}`
 
 ```bash
-curl -i -X PUT http://localhost:8080/customers/1 \
+curl -i -X PUT http://localhost:8080/api/customers/1 \
   -H "Content-Type: application/json" \
   -d '{
     "first_name": "Customer",
@@ -323,20 +323,20 @@ The route checks whether the customer exists before reading the body, so a reque
 
 ### Delete a Customer
 
-`DELETE /customers/{customer_id}`
+`DELETE /api/customers/{customer_id}`
 
 ```bash
-curl -i -X DELETE http://localhost:8080/customers/1
+curl -i -X DELETE http://localhost:8080/api/customers/1
 ```
 
 Returns `204 No Content` with an empty body. Deleting an ID that does not exist also returns `204`, making repeated delete requests idempotent.
 
 ### List and Query Customers
 
-`GET /customers` lists all customers when you omit query parameters.
+`GET /api/customers` lists all customers when you omit query parameters.
 
 ```bash
-curl -i http://localhost:8080/customers
+curl -i http://localhost:8080/api/customers
 ```
 
 To filter the results, use `first_name`, `last_name`, `email`, `city`,
@@ -345,7 +345,7 @@ filters, each customer must match all of them. Include `state` whenever
 you filter by `city`.
 
 ```bash
-curl -i --get http://localhost:8080/customers \
+curl -i --get http://localhost:8080/api/customers \
   --data-urlencode "city=New York" \
   --data-urlencode "state=NY" \
   --data-urlencode "membership_level=bronze"
@@ -376,14 +376,14 @@ leave a supported filter blank, or supply an invalid `state`,
 returns `400 Bad Request` because it omits `state`.
 
 ```bash
-curl -i --get http://localhost:8080/customers \
+curl -i --get http://localhost:8080/api/customers \
   --data-urlencode "city=New York"
 ```
 
 ### Upgrade or Downgrade Customer Membership
 
-Use `PUT /customers/{id}/upgrade` to move to a higher membership level
-and `PUT /customers/{id}/downgrade` to move to a lower level. Both
+Use `PUT /api/customers/{id}/upgrade` to move to a higher membership level
+and `PUT /api/customers/{id}/downgrade` to move to a lower level. Both
 endpoints accept a JSON body with a `target_level` field. The levels
 in ascending order are `bronze`, `silver`, and `gold`.
 
@@ -391,7 +391,7 @@ Replace `1` with the ID of an existing customer. Upgrade the customer
 to `gold`:
 
 ```bash
-curl -i -X PUT http://localhost:8080/customers/1/upgrade \
+curl -i -X PUT http://localhost:8080/api/customers/1/upgrade \
   -H 'Content-Type: application/json' \
   -d '{"target_level":"gold"}'
 ```
@@ -399,7 +399,7 @@ curl -i -X PUT http://localhost:8080/customers/1/upgrade \
 Then downgrade the same customer to `silver`:
 
 ```bash
-curl -i -X PUT http://localhost:8080/customers/1/downgrade \
+curl -i -X PUT http://localhost:8080/api/customers/1/downgrade \
   -H 'Content-Type: application/json' \
   -d '{"target_level":"silver"}'
 ```
