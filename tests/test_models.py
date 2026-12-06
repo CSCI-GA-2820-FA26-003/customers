@@ -368,7 +368,7 @@ class TestCustomerModel(TestCase):
 
         self.assertRaisesRegex(
             DataValidationError,
-            "Invalid Customer: body of request contained bad or no data ",
+            "Invalid Customer: request body must be a JSON object",
             customer.deserialize,
             data,
         )
@@ -501,6 +501,50 @@ class TestCustomerModel(TestCase):
                 # A failed deserialize leaves the record untouched
                 self.assertEqual(customer.membership_level, "bronze")
 
+    def test_deserialize_not_an_object(self):
+        """It should not deserialize a body that is not a JSON object"""
+        for data in ([], "text", 5, None):
+            with self.subTest(data=data):
+                self.assertRaisesRegex(
+                    DataValidationError,
+                    "request body must be a JSON object",
+                    Customer().deserialize,
+                    data,
+                )
+
+    def test_deserialize_too_long(self):
+        """It should not deserialize a value longer than its column"""
+        for field, limit in (
+            ("first_name", 63),
+            ("last_name", 63),
+            ("street", 255),
+            ("city", 63),
+        ):
+            with self.subTest(field=field):
+                data = CustomerFactory().serialize()
+                data[field] = "x" * limit
+                Customer().deserialize(data)  # exactly at the limit is fine
+                data[field] = "x" * (limit + 1)
+                self.assertRaisesRegex(
+                    DataValidationError,
+                    f"{field} must be at most {limit} characters",
+                    Customer().deserialize,
+                    data,
+                )
+
+    def test_deserialize_nul_character(self):
+        """It should not deserialize a value containing a NUL character"""
+        for field in ("first_name", "last_name", "street", "city"):
+            with self.subTest(field=field):
+                data = CustomerFactory().serialize()
+                data[field] = "a\x00b"
+                self.assertRaisesRegex(
+                    DataValidationError,
+                    f"{field} must not contain NUL characters",
+                    Customer().deserialize,
+                    data,
+                )
+
     def test_all(self):
         """It should return a list of customer model"""
         customer1 = CustomerFactory()
@@ -532,6 +576,12 @@ class TestCustomerModel(TestCase):
         self.assertEqual(found.city, customer.city)
         self.assertEqual(found.state, customer.state)
         self.assertEqual(found.postal_code, customer.postal_code)
+
+    def test_find_by_id_out_of_range(self):
+        """It should return None for ids no customer can have"""
+        for customer_id in (0, -1, 2**31, 10**20):
+            with self.subTest(customer_id=customer_id):
+                self.assertIsNone(Customer.find(customer_id))
 
     def test_find_by_id_not_existing(self):
         """It should return None"""

@@ -140,7 +140,13 @@ class TestCustomerService(TestCase):
                 "409",
                 "415",
             },
-            ("/customers/{customer_id}/downgrade", "put"): {"200", "400", "404", "409"},
+            ("/customers/{customer_id}/downgrade", "put"): {
+                "200",
+                "400",
+                "404",
+                "409",
+                "415",
+            },
         }
         error_schema = {"$ref": "#/definitions/Error"}
         for (path, method), codes in expected.items():
