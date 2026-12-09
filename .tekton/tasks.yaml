@@ -169,10 +169,22 @@ spec:
     description: The name of the deployment to wait for
     type: string
     default: "customers"
+  - name: base-url-override
+    description: Optional URL supplied for a manual pipeline run
+    type: string
+    default: ""
+  results:
+  - name: base-url
+    description: URL for Behave to test
   steps:
     - name: deploy
       image: quay.io/openshift/origin-cli:latest
       workingDir: /workspace/source 
+      env:
+        - name: APP_NAME
+          value: $(params.APP_NAME)
+        - name: BASE_URL_OVERRIDE
+          value: $(params.base-url-override)
       command: ["/bin/bash", "-c"]
       args:
         - |-
@@ -200,6 +212,16 @@ spec:
 
           echo "************************************************************"
           oc rollout status deployment/$(params.APP_NAME) --timeout=120s
+          base_url="$BASE_URL_OVERRIDE"
+          if [ -z "$base_url" ]; then
+            route_host=$(oc get route "$APP_NAME" -o jsonpath='{.spec.host}')
+            if [ -z "$route_host" ]; then
+              echo "Route $APP_NAME has no hostname" >&2
+              exit 1
+            fi
+            base_url="https://$route_host"
+          fi
+          printf '%s' "${base_url%/}" > "$(results.base-url.path)"
           echo "Pods:"
           oc get pods
           echo ""
