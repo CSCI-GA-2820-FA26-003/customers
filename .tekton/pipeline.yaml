@@ -26,6 +26,7 @@ spec:
     - name: BASE_URL  
       description: Public route of the deployed application for Behave tests
       type: string
+      default: ""
   tasks:
     - name: git-clone
       params:
@@ -111,6 +112,8 @@ spec:
           value: k8s
         - name: APP_NAME
           value: $(params.APP_NAME)
+        - name: base-url-override
+          value: $(params.BASE_URL)
       runAfter:
         - build-image
       taskRef:
@@ -122,7 +125,7 @@ spec:
     - name: behave
       params:
         - name: base-url
-          value: $(params.BASE_URL)
+          value: $(tasks.deploy-image.results.base-url)
         - name: wait-seconds
           value: "60"
         - name: driver
